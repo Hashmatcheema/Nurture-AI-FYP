@@ -1,0 +1,251 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import os
+import tempfile
+import logging
+from werkzeug.utils import secure_filename
+import traceback
+
+# Import configuration
+import config
+
+# Import our AI modules
+from cry_classifier import predict_single_audio
+from rag_chatbot_api import query_rag_model_direct
+from sleep_monitor import analyze_sleep_movement
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = Flask(__name__)
+CORS(app)  # Enable CORS for frontend integration
+
+# Configuration
+UPLOAD_FOLDER = tempfile.gettempdir()
+ALLOWED_EXTENSIONS = {'wav', 'mp3', 'm4a', 'flac'}
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    """Health check endpoint"""
+    return jsonify({
+        'status': 'healthy',
+        'message': 'Nurture AI Backend API is running',
+        'version': '1.0.0'
+    })
+
+@app.route('/audio', methods=['POST'])
+def analyze_audio():
+    """Analyze baby cry audio and return classification"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No audio file provided'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+        
+        if not allowed_file(file.filename):
+            return jsonify({'error': 'Invalid file type. Please upload WAV, MP3, M4A, or FLAC files'}), 400
+        
+        # Save uploaded file temporarily
+        filename = secure_filename(file.filename)
+        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(temp_path)
+        
+        try:
+            # Analyze the audio
+            pred_class, confidence = predict_single_audio(temp_path)
+            
+            # Clean up temporary file
+            os.remove(temp_path)
+            
+            return jsonify({
+                'category': pred_class,
+                'confidence': float(confidence),
+                'timestamp': os.path.getctime(temp_path) if os.path.exists(temp_path) else None,
+                'status': 'success'
+            })
+            
+        except Exception as e:
+            # Clean up temporary file on error
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            logger.error(f"Audio analysis error: {str(e)}")
+            return jsonify({'error': f'Audio analysis failed: {str(e)}'}), 500
+            
+    except Exception as e:
+        logger.error(f"Audio endpoint error: {str(e)}")
+        logger.error(traceback.format_exc())
+        return jsonify({'error': 'Internal server error'}), 500
+
+@app.route('/chat', methods=['POST'])
+def chat_with_ai():
+    """Chat with the RAG-powered AI chatbot"""
+    try:
+        data = request.get_json()
+        if not data or 'message' not in data:
+            return jsonify({'error': 'No message provided'}), 400
+        
+        user_message = data['message']
+        if not user_message.strip():
+            return jsonify({'error': 'Empty message'}), 400
+        
+        # Get response from RAG model
+        response = query_rag_model_direct(user_message)
+        
+        return jsonify({
+            'response': response['result'],
+            'sources': response.get('source_documents', []),
+            'status': 'success'
+        })
+        
+    except Exception as e:
+        logger.error(f"Chat endpoint error: {str(e)}")
+        logger.error(traceback.format_exc())
+        return jsonify({'error': 'Chat service unavailable'}), 500
+
+@app.route('/sleep', methods=['POST'])
+def analyze_sleep():
+    """Analyze sleep patterns from video"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No video file provided'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+        
+        # Save uploaded file temporarily
+        filename = secure_filename(file.filename)
+        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(temp_path)
+        
+        try:
+            # Analyze sleep movement
+            movement_count = analyze_sleep_movement(temp_path)
+            
+            # Clean up temporary file
+            os.remove(temp_path)
+            
+            return jsonify({
+                'movement_count': movement_count,
+                'status': 'success',
+                'message': f'Detected {movement_count} significant movements during sleep'
+            })
+            
+        except Exception as e:
+            # Clean up temporary file on error
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            logger.error(f"Sleep analysis error: {str(e)}")
+            return jsonify({'error': f'Sleep analysis failed: {str(e)}'}), 500
+            
+    except Exception as e:
+        logger.error(f"Sleep endpoint error: {str(e)}")
+        logger.error(traceback.format_exc())
+        return jsonify({'error': 'Internal server error'}), 500
+
+@app.route('/nutrition', methods=['POST'])
+def generate_nutrition_plan():
+    """Generate personalized nutrition plan for infant"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+        
+        # Validate required fields
+        required_fields = ['age', 'weight', 'feedingType', 'complementaryFeeding', 'allergies', 'goal']
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Missing required field: {field}'}), 400
+        
+        # Extract data
+        age = data['age']
+        weight = data['weight']
+        feeding_type = data['feedingType']
+        complementary_feeding = data['complementaryFeeding']
+        allergies = data['allergies']
+        goal = data['goal']
+        
+        # Validate numeric fields
+        try:
+            age = float(age)
+            weight = float(weight)
+            if age < 0 or age > 24 or weight < 0 or weight > 20:
+                return jsonify({'error': 'Invalid age or weight values'}), 400
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Age and weight must be valid numbers'}), 400
+        
+        # Create the prompt for the LLM with selective RAG usage
+        prompt = f"""You are a pediatric nutrition assistant with extensive knowledge of infant nutrition. Based on the following infant data:
+- Age: {age} months
+- Weight: {weight} kg
+- Feeding Type: {feeding_type}
+- Complementary Feeding Started: {complementary_feeding}
+- Allergies/Conditions: {allergies}
+- Parental Goal: {goal}
+
+IMPORTANT INSTRUCTIONS:
+- Use your own comprehensive knowledge of pediatric nutrition as the PRIMARY source
+- Only reference the provided documents if they contain EXACTLY relevant information that directly applies to this specific case
+- If the documents are not highly relevant or specific to this situation, ignore them completely and rely on your training
+- Do not force connections between irrelevant document content and the user's specific needs
+
+Generate a clear, parent-friendly nutrition plan including:
+1. Feeding frequency guidance  
+2. Portion size or approximate intake volume  
+3. Appropriate foods (if ≥6 months)  
+4. Supplementation notes (e.g., vitamin D, iron)  
+5. Cautions and safety advice
+
+Please provide a comprehensive, evidence-based nutrition plan that is easy for parents to understand and follow. Base your recommendations primarily on established pediatric nutrition guidelines and your training knowledge."""
+        
+        # Use the RAG chatbot with selective RAG for nutrition plans
+        response = query_rag_model_direct(prompt, use_selective_rag=True)
+        
+        return jsonify({
+            'nutrition_plan': response['result'],
+            'input_data': {
+                'age': age,
+                'weight': weight,
+                'feeding_type': feeding_type,
+                'complementary_feeding': complementary_feeding,
+                'allergies': allergies,
+                'goal': goal
+            },
+            'status': 'success'
+        })
+        
+    except Exception as e:
+        logger.error(f"Nutrition endpoint error: {str(e)}")
+        logger.error(traceback.format_exc())
+        return jsonify({'error': 'Nutrition plan generation failed'}), 500
+
+@app.errorhandler(413)
+def too_large(e):
+    return jsonify({'error': 'File too large. Maximum size is 16MB'}), 413
+
+@app.errorhandler(404)
+def not_found(e):
+    return jsonify({'error': 'Endpoint not found'}), 404
+
+@app.errorhandler(500)
+def internal_error(e):
+    return jsonify({'error': 'Internal server error'}), 500
+
+if __name__ == '__main__':
+    logger.info("Starting Nurture AI Backend API...")
+    logger.info("Available endpoints:")
+    logger.info("  GET  /health - Health check")
+    logger.info("  POST /audio - Baby cry classification")
+    logger.info("  POST /chat - AI chatbot")
+    logger.info("  POST /sleep - Sleep monitoring")
+    logger.info("  POST /nutrition - Nutrition plan generation")
+    
+    app.run(host=config.FLASK_HOST, port=config.FLASK_PORT, debug=config.FLASK_DEBUG)

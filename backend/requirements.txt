@@ -1,0 +1,39 @@
+# Core Flask dependencies
+Flask==3.1.2
+Flask-CORS==6.0.1
+Werkzeug==3.1.3
+
+# AI/ML dependencies
+torch==2.8.0
+torchvision==0.23.0
+numpy>=1.24.0,<2.0.0
+librosa==0.11.0
+Pillow==11.3.0
+matplotlib==3.7.2
+
+# Computer Vision
+opencv-python==4.12.0.88
+mediapipe==0.10.21
+
+# RAG Chatbot dependencies
+langchain==0.3.27
+langchain-community==0.3.31
+langchain-google-genai==2.0.10
+supabase==2.22.0
+sentence-transformers==5.1.1
+huggingface-hub==0.35.3
+
+# Google AI
+google-generativeai==0.8.5
+
+# Utilities
+python-dotenv==1.1.1
+requests==2.32.5
+
+# Additional dependencies
+scipy==1.16.2
+scikit-learn==1.7.2
+transformers==4.57.0
+tokenizers==0.22.1
+safetensors==0.6.2
+regex==2025.9.18

@@ -16,6 +16,7 @@ export const postAudio = async (audioData) => {
   
   const response = await axios.post(`${API_URL}/audio`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000, // 30 seconds timeout for AI processing
   });
   return response;
 };
@@ -25,6 +26,7 @@ export const postChat = async (message) => {
     message: message
   }, {
     headers: { 'Content-Type': 'application/json' },
+    timeout: 30000, // 30 seconds timeout for AI processing
   });
   return response;
 };
@@ -43,6 +45,7 @@ export const postSleep = async (videoData) => {
   
   const response = await axios.post(`${API_URL}/sleep`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000, // 30 seconds timeout for AI processing
   });
   return response;
 };
@@ -50,6 +53,7 @@ export const postSleep = async (videoData) => {
 export const postNutrition = async (nutritionData) => {
   const response = await axios.post(`${API_URL}/nutrition`, nutritionData, {
     headers: { 'Content-Type': 'application/json' },
+    timeout: 30000, // 30 seconds timeout for AI processing
   });
   return response;
 };

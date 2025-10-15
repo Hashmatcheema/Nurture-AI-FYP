@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
-import { generateNutritionPlan } from '../services/api';
+import { generateNutritionPlan as generateNutritionPlanAPI } from '../services/api';
 import { firestore } from '../services/firebaseConfig';
 import { collection, addDoc, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 
@@ -129,7 +129,7 @@ const NutritionScreen: React.FC = () => {
         goal: `Create a comprehensive nutrition plan for ${babyProfile.name} based on their preferences: ${babyProfile.mealTypes.join(', ')}`,
       };
 
-      const result = await generateNutritionPlan(nutritionData);
+      const result = await generateNutritionPlanAPI(nutritionData);
       
       const plan: NutritionPlan = {
         plan: result.nutrition_plan,

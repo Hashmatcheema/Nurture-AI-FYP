@@ -13,7 +13,7 @@ export const ENV = {
   FIREBASE_MEASUREMENT_ID: "G-8Z1WB34YD1",
   
   // API Configuration
-  API_URL: "http://192.168.42.62:8000", // Your computer's IP address
+  API_URL: "http://50.50.1.221:8000", // Your computer's IP address
 };
 
 // Validation function to check if all required environment variables are set

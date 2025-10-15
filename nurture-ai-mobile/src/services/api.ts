@@ -4,7 +4,7 @@ import { ENV } from '../config/environment';
 // Create axios instance with base configuration
 const api = axios.create({
   baseURL: ENV.API_URL,
-  timeout: 10000,
+  timeout: 30000, // Increased from 10s to 30s for AI processing
   headers: {
     'Content-Type': 'application/json',
   },
@@ -92,7 +92,12 @@ export const classifyCry = async (audioUri: string): Promise<{
   timestamp?: number;
 }> => {
   try {
-    const formData = createFileFormData(audioUri, 'file', 'cry_audio.wav', 'audio/wav');
+    // Extract the actual file extension from the URI
+    const fileExtension = audioUri.split('.').pop()?.toLowerCase() || 'm4a';
+    const fileName = `cry_audio.${fileExtension}`;
+    const mimeType = fileExtension === 'm4a' ? 'audio/mp4' : `audio/${fileExtension}`;
+    
+    const formData = createFileFormData(audioUri, 'file', fileName, mimeType);
     const response = await apiService.postAudio(formData);
     
     if (response.data.status === 'success') {

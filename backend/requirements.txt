@@ -9,11 +9,11 @@ torchvision==0.23.0
 numpy>=1.24.0,<2.0.0
 librosa==0.11.0
 Pillow==11.3.0
-matplotlib==3.7.2
+matplotlib>=3.7.0
 
 # Computer Vision
-opencv-python==4.12.0.88
-mediapipe==0.10.21
+opencv-python>=4.8.0
+mediapipe>=0.10.0
 
 # RAG Chatbot dependencies
 langchain==0.3.27
@@ -37,3 +37,4 @@ transformers==4.57.0
 tokenizers==0.22.1
 safetensors==0.6.2
 regex==2025.9.18
+soundfile==0.13.1

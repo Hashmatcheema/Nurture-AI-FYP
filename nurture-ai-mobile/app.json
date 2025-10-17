@@ -13,7 +13,8 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hashmat.nurtureaimobile"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,10 +22,33 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.hashmat.nurtureaimobile"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Nurture AI to access your camera for sleep monitoring.",
+          "recordAudioPermission": "Allow Nurture AI to record audio for cry classification."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Nurture AI to access your media library for saving videos."
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "microphonePermission": "Allow Nurture AI to record audio for video features.",
+          "cameraPermission": "Allow Nurture AI to access your camera for video features."
+        }
+      ]
+    ]
   }
 }

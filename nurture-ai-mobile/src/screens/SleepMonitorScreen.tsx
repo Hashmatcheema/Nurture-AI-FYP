@@ -1,14 +1,16 @@
+//src/screens/SleepMonitorScreen.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   Alert,
   ScrollView,
   ActivityIndicator,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { Camera, CameraType, CameraView } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
@@ -65,6 +67,16 @@ const SleepMonitorScreen: React.FC = () => {
     try {
       if (!cameraRef.current) return;
       
+      // Check if recording is supported on this platform
+      if (Platform.OS === 'web') {
+        Alert.alert(
+          'Recording Not Supported',
+          'Video recording is not supported in web browsers. Please use the mobile app for full functionality.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+      
       setIsRecording(true);
       setRecordingDuration(0);
       setResult(null);
@@ -74,16 +86,12 @@ const SleepMonitorScreen: React.FC = () => {
         setRecordingDuration(prev => prev + 1);
       }, 1000);
       
-      const videoRecordPromise = cameraRef.current.recordAsync({
-        quality: '720p',
-        maxDuration: 60, // Maximum 60 seconds
-      });
-      
-      const video = await videoRecordPromise;
+      const video = await cameraRef.current.recordAsync();
       
       if (video) {
         setVideoUri(video.uri);
         console.log('Video recorded at:', video.uri);
+        await analyzeVideo(video.uri);
       }
     } catch (error) {
       console.error('Failed to start recording:', error);
@@ -108,12 +116,27 @@ const SleepMonitorScreen: React.FC = () => {
     }
   };
 
-  const analyzeVideo = async (videoUri: string) => {
+  const analyzeVideo = async (uri: string) => {
     try {
       setIsAnalyzing(true);
       
-      // Send to backend API using helper function
-      const result = await analyzeSleep(videoUri);
+      // For web/demo purposes, simulate analysis
+      if (Platform.OS === 'web') {
+        // Simulate API call for web
+        setTimeout(() => {
+          const simulatedResult: SleepAnalysisResult = {
+            movement_count: Math.floor(Math.random() * 20),
+            status: 'success',
+            message: 'Analysis completed successfully (simulated)'
+          };
+          setResult(simulatedResult);
+          setIsAnalyzing(false);
+        }, 2000);
+        return;
+      }
+      
+      // Real API call for mobile
+      const result = await analyzeSleep(uri);
       setResult(result);
     } catch (error) {
       console.error('Error analyzing video:', error);
@@ -124,11 +147,6 @@ const SleepMonitorScreen: React.FC = () => {
     } finally {
       setIsAnalyzing(false);
     }
-  };
-
-  const handleVideoRecorded = async (videoUri: string) => {
-    setVideoUri(videoUri);
-    await analyzeVideo(videoUri);
   };
 
   const formatDuration = (seconds: number): string => {
@@ -165,6 +183,50 @@ const SleepMonitorScreen: React.FC = () => {
     }
   };
 
+  const renderCameraOverlay = () => {
+    return (
+      <View style={styles.cameraOverlay}>
+        <View style={styles.cameraHeader}>
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => setShowCamera(false)}
+          >
+            <Text style={styles.closeButtonText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.cameraFooter}>
+          <View style={styles.recordingControls}>
+            {!isRecording ? (
+              <TouchableOpacity
+                style={styles.recordButton}
+                onPress={startRecording}
+              >
+                <View style={styles.recordButtonInner} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.stopButton}
+                onPress={stopRecording}
+              >
+                <View style={styles.stopButtonInner} />
+              </TouchableOpacity>
+            )}
+          </View>
+          
+          {isRecording && (
+            <View style={styles.recordingIndicator}>
+              <View style={styles.recordingDot} />
+              <Text style={styles.recordingText}>
+                Recording: {formatDuration(recordingDuration)}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  };
+
   const renderCameraView = () => {
     if (!showCamera) return null;
 
@@ -174,48 +236,8 @@ const SleepMonitorScreen: React.FC = () => {
           ref={cameraRef}
           style={styles.camera}
           facing="back"
-          onRecordingEnd={handleVideoRecorded}
-        >
-          <View style={styles.cameraOverlay}>
-            <View style={styles.cameraHeader}>
-              <TouchableOpacity
-                style={styles.closeButton}
-                onPress={() => setShowCamera(false)}
-              >
-                <Text style={styles.closeButtonText}>✕</Text>
-              </TouchableOpacity>
-            </View>
-            
-            <View style={styles.cameraFooter}>
-              <View style={styles.recordingControls}>
-                {!isRecording ? (
-                  <TouchableOpacity
-                    style={styles.recordButton}
-                    onPress={startRecording}
-                  >
-                    <View style={styles.recordButtonInner} />
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.stopButton}
-                    onPress={stopRecording}
-                  >
-                    <View style={styles.stopButtonInner} />
-                  </TouchableOpacity>
-                )}
-              </View>
-              
-              {isRecording && (
-                <View style={styles.recordingIndicator}>
-                  <View style={styles.recordingDot} />
-                  <Text style={styles.recordingText}>
-                    Recording: {formatDuration(recordingDuration)}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </CameraView>
+        />
+        {renderCameraOverlay()}
       </View>
     );
   };
@@ -280,6 +302,14 @@ const SleepMonitorScreen: React.FC = () => {
             )}
           </View>
 
+          {Platform.OS === 'web' && (
+            <View style={styles.webWarning}>
+              <Text style={styles.webWarningText}>
+                Note: Video recording is not supported in web browsers. Please use the mobile app for full functionality.
+              </Text>
+            </View>
+          )}
+
           {isAnalyzing && (
             <View style={styles.analyzingContainer}>
               <ActivityIndicator size="large" color="#6366f1" />
@@ -317,12 +347,14 @@ const SleepMonitorScreen: React.FC = () => {
 
           <View style={styles.instructionsSection}>
             <Text style={styles.instructionsTitle}>Instructions</Text>
-            <Text style={styles.instructionsText}>
-              • Position your device to capture your baby's full body{'\n'}
-              • Record for 30-60 seconds for best results{'\n'}
-              • Ensure good lighting for clear video{'\n'}
-              • Keep the device steady during recording
-            </Text>
+            <View>
+              <Text style={styles.instructionsText}>
+                • Position your device to capture your baby's full body{'\n'}
+                • Record for 30-60 seconds for best results{'\n'}
+                • Ensure good lighting for clear video{'\n'}
+                • Keep the device steady during recording
+              </Text>
+            </View>
           </View>
         </ScrollView>
       )}
@@ -387,7 +419,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cameraOverlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'space-between',
   },
   cameraHeader: {
@@ -509,6 +541,19 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '500',
+  },
+  webWarning: {
+    backgroundColor: '#fef3c7',
+    padding: 16,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#f59e0b',
+    marginBottom: 20,
+  },
+  webWarningText: {
+    color: '#92400e',
+    fontSize: 14,
+    lineHeight: 20,
   },
   analyzingContainer: {
     alignItems: 'center',

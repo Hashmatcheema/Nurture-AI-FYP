@@ -1,3 +1,4 @@
+//src/theme/theme.ts
 import { DefaultTheme } from 'react-native-paper';
 
 // Light theme with blue primary color

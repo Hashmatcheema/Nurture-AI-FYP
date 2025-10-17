@@ -1,22 +1,24 @@
-// Environment configuration for the mobile app
-// Update these values with your actual Firebase credentials
+// src/config/environment.ts
+import { Platform } from 'react-native';
 
 export const ENV = {
   // Firebase Configuration
-  FIREBASE_API_KEY: "AIzaSyAKQzKQRS-ktKCwCGtueerwY4Bu5rMVFUY",
-  FIREBASE_AUTH_DOMAIN: "nurtureai-01.firebaseapp.com",
-  FIREBASE_DATABASE_URL: "https://nurtureai-01-default-rtdb.firebaseio.com",
-  FIREBASE_PROJECT_ID: "nurtureai-01",
-  FIREBASE_STORAGE_BUCKET: "nurtureai-01.firebasestorage.app",
-  FIREBASE_MESSAGING_SENDER_ID: "874328394533",
-  FIREBASE_APP_ID: "1:874328394533:web:1767ecacefe33b7a9b28cc",
-  FIREBASE_MEASUREMENT_ID: "G-8Z1WB34YD1",
-  
+  FIREBASE_API_KEY: "AIzaSyBQKbFIyINevO9FM8V_HqOHZu42iSU69mU", // Corrected API key
+  FIREBASE_AUTH_DOMAIN: "nurtureai-b990b.firebaseapp.com",
+  FIREBASE_DATABASE_URL: "https://nurtureai-b990b-default-rtdb.firebaseio.com",
+  FIREBASE_PROJECT_ID: "nurtureai-b990b",
+  FIREBASE_STORAGE_BUCKET: "nurtureai-b990b.firebasestorage.app",
+  FIREBASE_MESSAGING_SENDER_ID: "563914453423",
+  FIREBASE_APP_ID: "1:563914453423:web:a697378e7f57c847cc3f5a",
+  FIREBASE_MEASUREMENT_ID: "G-X76WGERN95",
   // API Configuration
-  API_URL: "http://50.50.1.221:8000", // Your computer's IP address
+  API_URL: __DEV__
+    ? Platform.OS === 'web'
+      ? 'http://localhost:8000'
+      : 'http://172.17.49.5:8000' 
+    : 'https://your-production-api.com',
 };
 
-// Validation function to check if all required environment variables are set
 export const validateEnvironment = (): boolean => {
   const requiredKeys = [
     'FIREBASE_API_KEY',
@@ -26,15 +28,12 @@ export const validateEnvironment = (): boolean => {
     'FIREBASE_MESSAGING_SENDER_ID',
     'FIREBASE_APP_ID'
   ];
-  
   const missingKeys = requiredKeys.filter(key => 
     !ENV[key as keyof typeof ENV] || ENV[key as keyof typeof ENV] === ""
   );
-  
   if (missingKeys.length > 0) {
     console.warn('Missing or invalid environment variables:', missingKeys);
     return false;
   }
-  
   return true;
 };

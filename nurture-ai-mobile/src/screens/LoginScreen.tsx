@@ -1,9 +1,10 @@
+// src/screens/LoginScreen.tsx
 import React, { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   TouchableOpacity,
   Alert,
@@ -29,12 +30,14 @@ const LoginScreen: React.FC = () => {
 
   // Show snackbar when error changes
   React.useEffect(() => {
+    console.log('Auth error state:', error); // Debug log
     if (error) {
       setShowSnackbar(true);
     }
   }, [error]);
 
   const validateForm = (): boolean => {
+    console.log('Validating form:', { email, password, confirmPassword, displayName, isSignUp }); // Debug log
     if (!email.trim()) {
       Alert.alert('Validation Error', 'Please enter your email address');
       return false;
@@ -61,38 +64,45 @@ const LoginScreen: React.FC = () => {
   };
 
   const handleSignIn = async () => {
+    console.log('Handle sign-in called'); // Debug log
     if (!validateForm()) return;
 
     try {
       setIsLoading(true);
       clearError();
+      console.log('Calling signIn with:', { email }); // Debug log
       await signIn(email.trim(), password);
+      console.log('Sign-in completed'); // Debug log
     } catch (error) {
-      // Error is handled by AuthContext
+      console.error('Sign-in failed:', error); // Debug log
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSignUp = async () => {
+    console.log('Handle sign-up called'); // Debug log
     if (!validateForm()) return;
 
     try {
       setIsLoading(true);
       clearError();
+      console.log('Calling signUp with:', { email, displayName }); // Debug log
       await signUp(email.trim(), password, displayName.trim());
+      console.log('Sign-up completed'); // Debug log
       Alert.alert('Success', 'Account created successfully! You can now sign in.');
       setIsSignUp(false);
       setDisplayName('');
       setConfirmPassword('');
     } catch (error) {
-      // Error is handled by AuthContext
+      console.error('Sign-up failed:', error); // Debug log
     } finally {
       setIsLoading(false);
     }
   };
 
   const toggleMode = () => {
+    console.log('Toggling mode to:', !isSignUp); // Debug log
     setIsSignUp(!isSignUp);
     setDisplayName('');
     setConfirmPassword('');
@@ -221,13 +231,14 @@ const LoginScreen: React.FC = () => {
         <Snackbar
           visible={showSnackbar}
           onDismiss={() => {
+            console.log('Dismissing snackbar'); // Debug log
             setShowSnackbar(false);
             clearError();
           }}
           duration={4000}
           style={styles.snackbar}
         >
-          {error}
+          {error || 'An error occurred'}
         </Snackbar>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -1,17 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  TouchableOpacity,
-  Alert,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+// src/screens/CryClassifierScreen.tsx
+import React, { useState, useEffect, useRef } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
+import * as DocumentPicker from 'expo-document-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { classifyCry } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 interface CryAnalysisResult {
   category: string;
@@ -26,18 +22,30 @@ const CryClassifierScreen: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<CryAnalysisResult | null>(null);
   const [permissionResponse, setPermissionResponse] = useState<Audio.PermissionResponse | null>(null);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     // Request microphone permissions on component mount
     requestPermissions();
   }, []);
 
+  // Cleanup interval on unmount
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, []);
+
   const requestPermissions = async () => {
     try {
-      const { status } = await Audio.requestPermissionsAsync();
-      setPermissionResponse({ status });
-      
-      if (status !== 'granted') {
+      const permission = await Audio.requestPermissionsAsync();
+      setPermissionResponse(permission);
+
+      if (permission.status !== 'granted') {
         Alert.alert(
           'Permission Required',
           'Microphone permission is required to record baby cries. Please enable it in your device settings.',
@@ -63,15 +71,46 @@ const CryClassifierScreen: React.FC = () => {
         playsInSilentModeIOS: true,
       });
 
-      // Start recording
-      const { recording: newRecording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
-      
+      // Start recording with detailed options
+      const newRecording = new Audio.Recording();
+      await newRecording.prepareToRecordAsync({
+        android: {
+          extension: '.wav',
+          outputFormat: Audio.AndroidOutputFormat.DEFAULT,
+          audioEncoder: Audio.AndroidAudioEncoder.DEFAULT,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 128000,
+        },
+        // iOS - Force WAV format  
+        ios: {
+          extension: '.wav',
+          outputFormat: Audio.IOSOutputFormat.LINEARPCM,
+          audioQuality: Audio.IOSAudioQuality.HIGH,
+          sampleRate: 16000,
+          numberOfChannels: 1,
+          bitRate: 128000,
+          linearPCMBitDepth: 16,
+          linearPCMIsBigEndian: false,
+          linearPCMIsFloat: false,
+        },
+        web: {
+          mimeType: 'audio/webm',
+          bitsPerSecond: 128000,
+        },
+      });
+      await newRecording.startAsync();
+
       setRecording(newRecording);
       setIsRecording(true);
       setResult(null); // Clear previous result
-      
+      setRecordingTime(0); // Reset timer
+
+      // Start timer
+      intervalRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+
       console.log('Recording started');
     } catch (error) {
       console.error('Failed to start recording:', error);
@@ -84,15 +123,22 @@ const CryClassifierScreen: React.FC = () => {
       if (!recording) return;
 
       setIsRecording(false);
-      await recording.stopAndUnloadAsync();
       
+      // Clear timer
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+
+      await recording.stopAndUnloadAsync();
+
       const uri = recording.getURI();
       console.log('Recording stopped and stored at', uri);
-      
+
       if (uri) {
         await analyzeAudio(uri);
       }
-      
+
       setRecording(null);
     } catch (error) {
       console.error('Failed to stop recording:', error);
@@ -103,7 +149,7 @@ const CryClassifierScreen: React.FC = () => {
   const analyzeAudio = async (audioUri: string) => {
     try {
       setIsAnalyzing(true);
-      
+
       // Send to backend API using helper function
       const result = await classifyCry(audioUri);
       setResult(result);
@@ -118,41 +164,84 @@ const CryClassifierScreen: React.FC = () => {
     }
   };
 
+  const pickAudioFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['audio/*'],
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const file = result.assets[0];
+        setSelectedFile(file.uri);
+        setResult(null); // Clear previous result
+        console.log('Selected audio file:', file.uri);
+      }
+    } catch (error) {
+      console.error('Error picking audio file:', error);
+      Alert.alert('Error', 'Failed to pick audio file. Please try again.');
+    }
+  };
+
+  const analyzeSelectedFile = async () => {
+    if (!selectedFile) return;
+    
+    try {
+      setIsAnalyzing(true);
+      const result = await classifyCry(selectedFile);
+      setResult(result);
+    } catch (error) {
+      console.error('Error analyzing selected file:', error);
+      Alert.alert(
+        'Analysis Failed',
+        'Failed to analyze the selected audio file. Please try again.'
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
   const formatCategory = (category: string): string => {
-    // Convert backend category to user-friendly text
     const categoryMap: { [key: string]: string } = {
-      'hungry': 'Hungry',
+      hungry: 'Hungry',
       'needs burping': 'Needs Burping',
       'belly pain': 'Belly Pain',
-      'discomfort': 'Discomfort',
-      'tired': 'Tired',
+      discomfort: 'Discomfort',
+      tired: 'Tired',
       'dont know': 'Unknown',
     };
-    
+
     return categoryMap[category] || category;
   };
 
   const getCategoryColor = (category: string): string => {
     const colorMap: { [key: string]: string } = {
-      'hungry': '#f59e0b',
+      hungry: '#f59e0b',
       'needs burping': '#3b82f6',
       'belly pain': '#ef4444',
-      'discomfort': '#8b5cf6',
-      'tired': '#10b981',
+      discomfort: '#8b5cf6',
+      tired: '#10b981',
       'dont know': '#6b7280',
     };
-    
+
     return colorMap[category] || '#6b7280';
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>Cry Classifier</Text>
-          <Text style={styles.subtitle}>Record your baby's cry for analysis</Text>
+          <Text style={styles.subtitle}>Record your baby's cry or upload an audio file for analysis</Text>
         </View>
 
+        {/* Recording Section */}
         <View style={styles.recordingSection}>
           <View style={styles.recordingButtonContainer}>
             <TouchableOpacity
@@ -163,6 +252,12 @@ const CryClassifierScreen: React.FC = () => {
               onPress={isRecording ? stopRecording : startRecording}
               disabled={isAnalyzing || permissionResponse?.status !== 'granted'}
             >
+              <Ionicons 
+                name={isRecording ? 'stop' : 'mic'} 
+                size={24} 
+                color="#ffffff" 
+                style={styles.recordingIcon}
+              />
               <Text style={styles.recordingButtonText}>
                 {isRecording ? 'Stop Recording' : 'Start Recording'}
               </Text>
@@ -172,7 +267,7 @@ const CryClassifierScreen: React.FC = () => {
           {isRecording && (
             <View style={styles.recordingIndicator}>
               <View style={styles.recordingDot} />
-              <Text style={styles.recordingText}>Recording...</Text>
+              <Text style={styles.recordingText}>Recording... {formatTime(recordingTime)}</Text>
             </View>
           )}
 
@@ -184,13 +279,42 @@ const CryClassifierScreen: React.FC = () => {
           )}
         </View>
 
+        {/* Divider */}
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>OR</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        {/* File Upload Section */}
+        <View style={styles.uploadSection}>
+          <TouchableOpacity style={styles.uploadButton} onPress={pickAudioFile}>
+            <Ionicons name="cloud-upload" size={24} color="#6366f1" />
+            <Text style={styles.uploadButtonText}>Upload Audio File</Text>
+          </TouchableOpacity>
+          
+          {selectedFile && (
+            <View style={styles.selectedFileContainer}>
+              <View style={styles.selectedFileInfo}>
+                <Ionicons name="musical-notes" size={20} color="#10b981" />
+                <Text style={styles.selectedFileName}>Audio file selected</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.analyzeFileButton} 
+                onPress={analyzeSelectedFile}
+                disabled={isAnalyzing}
+              >
+                <Text style={styles.analyzeFileButtonText}>Analyze File</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
         {result && (
           <View style={styles.resultSection}>
             <Text style={styles.resultTitle}>Analysis Result</Text>
             <View style={[styles.resultCard, { borderLeftColor: getCategoryColor(result.category) }]}>
-              <Text style={styles.resultCategory}>
-                {formatCategory(result.category)}
-              </Text>
+              <Text style={styles.resultCategory}>{formatCategory(result.category)}</Text>
               <Text style={styles.resultConfidence}>
                 Confidence: {(result.confidence * 100).toFixed(1)}%
               </Text>
@@ -229,10 +353,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     padding: 20,
+    paddingBottom: 100, // Extra padding to prevent cut-off
   },
   header: {
     alignItems: 'center',
-    marginBottom: 40,
+    marginBottom: 30,
   },
   title: {
     fontSize: 28,
@@ -244,20 +369,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6b7280',
     textAlign: 'center',
+    lineHeight: 22,
   },
   recordingSection: {
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 20,
   },
   recordingButtonContainer: {
     marginBottom: 20,
   },
   recordingButton: {
-    paddingHorizontal: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 30,
     paddingVertical: 15,
     borderRadius: 25,
     minWidth: 200,
-    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordingIcon: {
+    marginRight: 8,
   },
   recordButton: {
     backgroundColor: '#ef4444',
@@ -307,6 +438,78 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 8,
   },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 20,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#d1d5db',
+  },
+  dividerText: {
+    marginHorizontal: 16,
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '500',
+  },
+  uploadSection: {
+    alignItems: 'center',
+    marginBottom: 30,
+  },
+  uploadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#6366f1',
+    borderStyle: 'dashed',
+    minWidth: 200,
+    justifyContent: 'center',
+  },
+  uploadButtonText: {
+    color: '#6366f1',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  selectedFileContainer: {
+    marginTop: 16,
+    backgroundColor: '#ffffff',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    width: '100%',
+    maxWidth: 300,
+  },
+  selectedFileInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  selectedFileName: {
+    color: '#10b981',
+    fontSize: 14,
+    fontWeight: '500',
+    marginLeft: 8,
+  },
+  analyzeFileButton: {
+    backgroundColor: '#10b981',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  analyzeFileButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   resultSection: {
     marginBottom: 20,
   },
@@ -322,14 +525,19 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 12,
     borderLeftWidth: 4,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
+    // Web-compatible shadow
+    ...(Platform.OS === 'web' ? {
+      boxShadow: '0 2px 3.84px rgba(0, 0, 0, 0.1)',
+    } : {
+      shadowColor: '#000',
+      shadowOffset: {
+        width: 0,
+        height: 2,
+      },
+      shadowOpacity: 0.1,
+      shadowRadius: 3.84,
+      elevation: 5,
+    }),
   },
   resultCategory: {
     fontSize: 24,

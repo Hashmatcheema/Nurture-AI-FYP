@@ -1,3 +1,4 @@
+// src/context/AuthContext.tsx
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { 
   User, 
@@ -7,6 +8,7 @@ import {
   onAuthStateChanged,
   updateProfile
 } from 'firebase/auth';
+import { FirebaseError } from 'firebase/app';  
 import { auth } from '../services/firebaseConfig';
 
 interface AuthContextType {
@@ -31,69 +33,86 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    console.log('Setting up onAuthStateChanged listener'); // Debug log
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      console.log('Auth state changed:', user ? { email: user.email, uid: user.uid } : 'No user'); // Debug log
       setUser(user);
+      setLoading(false);
+    }, (err: any) => {
+      console.error('onAuthStateChanged error:', err); // Debug log
+      setError(getErrorMessage(err.code));
       setLoading(false);
     });
 
-    return unsubscribe;
+    return () => {
+      console.log('Cleaning up onAuthStateChanged listener'); // Debug log
+      unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, displayName: string) => {
     try {
+      console.log('Starting sign-up:', { email, displayName }); // Debug log
       setError(null);
       setLoading(true);
       
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
-      // Update the user's display name
-      await updateProfile(userCredential.user, {
-        displayName: displayName,
-      });
+      console.log('Updating profile for:', userCredential.user.email); // Debug log
+      await updateProfile(userCredential.user, { displayName });
       
-      console.log('User signed up successfully:', userCredential.user.email);
+      console.log('Sign-up successful:', { email: userCredential.user.email, uid: userCredential.user.uid }); // Debug log
+      setUser(userCredential.user);
     } catch (error: any) {
-      console.error('Sign up error:', error);
+      console.error('Sign-up error:', error.code, error.message); // Debug log
       setError(getErrorMessage(error.code));
       throw error;
     } finally {
       setLoading(false);
+      console.log('Sign-up process completed'); // Debug log
     }
   };
 
   const signIn = async (email: string, password: string) => {
     try {
+      console.log('Starting sign-in:', { email }); // Debug log
       setError(null);
       setLoading(true);
       
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      console.log('User signed in successfully:', userCredential.user.email);
+      console.log('Sign-in successful:', { email: userCredential.user.email, uid: userCredential.user.uid }); // Debug log
+      setUser(userCredential.user);
     } catch (error: any) {
-      console.error('Sign in error:', error);
+      console.error('Sign-in error:', error.code, error.message); // Debug log
       setError(getErrorMessage(error.code));
       throw error;
     } finally {
       setLoading(false);
+      console.log('Sign-in process completed'); // Debug log
     }
   };
 
   const logout = async () => {
     try {
+      console.log('Starting logout'); // Debug log
       setError(null);
       await signOut(auth);
-      console.log('User signed out successfully');
+      console.log('Logout successful'); // Debug log
+      setUser(null);
     } catch (error: any) {
-      console.error('Sign out error:', error);
+      console.error('Logout error:', error.code, error.message); // Debug log
       setError(getErrorMessage(error.code));
       throw error;
     }
   };
 
   const clearError = () => {
+    console.log('Clearing error'); // Debug log
     setError(null);
   };
 
   const getErrorMessage = (errorCode: string): string => {
+    console.log('Processing error code:', errorCode); // Debug log
     switch (errorCode) {
       case 'auth/email-already-in-use':
         return 'This email is already registered. Please use a different email or sign in.';

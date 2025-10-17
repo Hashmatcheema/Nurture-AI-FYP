@@ -1,9 +1,13 @@
+//src/services/firebaseConfig.ts
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getFirestore, Firestore } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 import { getDatabase, Database } from 'firebase/database';
 import { ENV, validateEnvironment } from '../config/environment';
+import AsyncStorage from '@react-native-async-storage/async-storage'; // Add this import
+
+
 
 // Validate environment variables
 if (!validateEnvironment()) {

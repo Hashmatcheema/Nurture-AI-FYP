@@ -1,9 +1,10 @@
+//src/screens/ChatbotScreen.tsx
 import React, { useState, useRef } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TextInput,
   TouchableOpacity,
@@ -36,7 +37,23 @@ const ChatbotScreen: React.FC = () => {
   const [showSnackbar, setShowSnackbar] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const flatListRef = useRef<FlatList>(null);
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+
+  const formatMessageContent = (content: string): string => {
+    // Replace **bold** text with clean text
+    let formattedContent = content.replace(/\*\*(.*?)\*\*/g, '$1');
+    
+    // Replace * list items with bullet points
+    formattedContent = formattedContent.replace(/^\s*\*\s+(.*)$/gm, '• $1');
+    
+    // Replace numbered lists with clean numbers
+    formattedContent = formattedContent.replace(/^\s*(\d+)\.\s+(.*)$/gm, '$1. $2');
+    
+    // Clean up excessive newlines
+    formattedContent = formattedContent.replace(/\n{3,}/g, '\n\n');
+    
+    return formattedContent.trim();
+  };
 
   const sendMessage = async () => {
     if (!inputText.trim()) return;
@@ -62,7 +79,7 @@ const ChatbotScreen: React.FC = () => {
       const assistantMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: result.response,
+        content: formatMessageContent(result.response),
       };
       setMessages(prev => [...prev, assistantMessage]);
     } catch (error) {
@@ -117,27 +134,6 @@ const ChatbotScreen: React.FC = () => {
     </View>
   );
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Sign Out', 
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await logout();
-            } catch (error) {
-              Alert.alert('Error', 'Failed to sign out. Please try again.');
-            }
-          }
-        },
-      ]
-    );
-  };
-
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
@@ -150,15 +146,6 @@ const ChatbotScreen: React.FC = () => {
               <Text style={styles.title}>AI Parenting Assistant</Text>
               <Text style={styles.subtitle}>Ask me anything about baby care</Text>
             </View>
-            <Button
-              mode="contained"
-              onPress={handleLogout}
-              style={styles.logoutButton}
-              buttonColor={colors.error}
-              textColor={colors.onError}
-            >
-              Sign Out
-            </Button>
           </View>
         </Surface>
 
@@ -237,9 +224,6 @@ const styles = StyleSheet.create({
     ...typography.body2,
     color: colors.text.secondary,
   },
-  logoutButton: {
-    borderRadius: borderRadius.md,
-  },
   messagesContainer: {
     flex: 1,
   },
@@ -265,18 +249,18 @@ const styles = StyleSheet.create({
   },
   userBubble: {
     backgroundColor: colors.primary,
-    borderBottomRightRadius: borderRadius.xs,
+    borderBottomRightRadius: borderRadius.sm,
   },
   assistantBubble: {
     backgroundColor: colors.surface,
-    borderBottomLeftRadius: borderRadius.xs,
+    borderBottomLeftRadius: borderRadius.sm,
   },
   messageText: {
     ...typography.body1,
     lineHeight: 22,
   },
   userMessageText: {
-    color: colors.onPrimary,
+    color: colors.text.primary,
   },
   assistantMessageText: {
     color: colors.text.primary,

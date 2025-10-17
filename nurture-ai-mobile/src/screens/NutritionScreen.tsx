@@ -1,9 +1,10 @@
+//src/screens/NutritionScreen.tsx
 import React, { useState, useEffect } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -12,10 +13,9 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import { generateNutritionPlan as generateNutritionPlanAPI } from '../services/api';
 import { firestore } from '../services/firebaseConfig';
-import { collection, addDoc, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 
 interface BabyProfile {
   name: string;
@@ -49,7 +49,6 @@ const NutritionScreen: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [nutritionPlan, setNutritionPlan] = useState<NutritionPlan | null>(null);
-  const [existingPlans, setExistingPlans] = useState<NutritionPlan[]>([]);
   const [showForm, setShowForm] = useState(true);
 
   const mealTypeOptions = [
@@ -98,6 +97,22 @@ const NutritionScreen: React.FC = () => {
     return true;
   };
 
+  const formatNutritionPlan = (planText: string): string => {
+    // Replace asterisk-bold text with proper headings
+    let formattedText = planText;
+    
+    // Replace ** headings ** with proper formatting
+    formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '\n\n$1\n');
+    
+    // Replace * list items with proper formatting
+    formattedText = formattedText.replace(/^\s*\*\s+(.*)$/gm, '• $1');
+    
+    // Clean up multiple newlines
+    formattedText = formattedText.replace(/\n{3,}/g, '\n\n');
+    
+    return formattedText.trim();
+  };
+
   const generateNutritionPlan = async () => {
     if (!validateForm()) return;
 
@@ -132,7 +147,7 @@ const NutritionScreen: React.FC = () => {
       const result = await generateNutritionPlanAPI(nutritionData);
       
       const plan: NutritionPlan = {
-        plan: result.nutrition_plan,
+        plan: formatNutritionPlan(result.nutrition_plan),
         inputData: result.input_data,
         createdAt: Date.now(),
       };
@@ -347,6 +362,7 @@ const styles = StyleSheet.create({
   formContainer: {
     flex: 1,
     padding: 20,
+    
   },
   planContainer: {
     flex: 1,
@@ -453,6 +469,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 10,
+    marginBottom: 30,
   },
   generateButtonDisabled: {
     backgroundColor: '#9ca3af',

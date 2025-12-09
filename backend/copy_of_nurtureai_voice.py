@@ -1,3 +1,4 @@
+# backend/copy_of_nurtureai_voice.py
 # -*- coding: utf-8 -*-
 """Copy of nurtureAI_voice.ipynb
 
@@ -105,7 +106,7 @@ def predict_single_audio(audio_path, model_path='baby_cry_classifier.pth'):
     return pred_class, confidence
 
 # Run prediction on a single audio file
-if __name__ == "__main__":-
+if __name__ == "__main__":
     # Replace with your audio file path
     audio_file = '/content/04c3386b-e6bc-4bd0-8456-d46ae21a73fc-1435305829013-1.7-f-26-hu.wav'  # ← CHANGE THIS TO YOUR AUDIO FILE PATH
 
@@ -117,4 +118,3 @@ if __name__ == "__main__":-
         print(f"Confidence: {confidence:.2f} ({confidence*100:.1f}%)")
     except Exception as e:
         print(f"Error: {e}")
-

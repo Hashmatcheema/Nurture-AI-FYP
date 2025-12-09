@@ -1,3 +1,4 @@
+# backend/app_simple.py
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import os
@@ -155,5 +156,4 @@ if __name__ == '__main__':
     logger.info("Note: This is a simplified version with mock responses.")
     logger.info("Install ML dependencies to enable real AI features.")
     
-    app.run(host='0.0.0.0', port=8000, debug=True)
-
+    app.run(host='0.0.0.0', port=8000, debug=False)

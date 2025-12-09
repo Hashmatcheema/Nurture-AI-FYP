@@ -1,3 +1,4 @@
+# backend/config.py
 # -*- coding: utf-8 -*-
 """
 Configuration file for Nurture AI Backend
@@ -29,4 +30,3 @@ MODEL_PATH = 'baby_cry_classifier.pth'
 os.environ['GOOGLE_API_KEY'] = GOOGLE_API_KEY
 os.environ['SUPABASE_URL'] = SUPABASE_URL
 os.environ['SUPABASE_KEY'] = SUPABASE_KEY
-

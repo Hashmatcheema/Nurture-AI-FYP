@@ -1,3 +1,4 @@
+# backend/copy_of_pose_mediapipe_(1).py
 # -*- coding: utf-8 -*-
 """Copy of Pose_MediaPipe (1).ipynb
 
@@ -8,7 +9,6 @@ Original file is located at
 """
 
 # !pip install numpy==1.19.3
-!pip install mediapipe
 
 """DEMO PRESENT"""
 
@@ -83,4 +83,3 @@ cap.release()
 pose.close()
 print("Video processing complete.")
 print("Total baby movements detected:", movement_count)
-

@@ -1,0 +1,108 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+dist/
+build/
+
+# Virtual Environment
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Environment Variables - CRITICAL: Never commit these!
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+.env.*.local
+
+# Configuration files with secrets - CRITICAL!
+config.py
+config.local.py
+secrets.py
+credentials.py
+
+# Model files (can be large)
+*.pth
+*.h5
+*.pkl
+*.joblib
+*.onnx
+*.pb
+*.tflite
+*.pt
+models/
+checkpoints/
+
+# Test files and test data
+Tetsing/
+test_*.py
+*_test.py
+tests/audio/
+tests/video/
+*.mp3
+*.mp4
+*.wav
+*.avi
+*.mov
+*.m4a
+*.flac
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+temp/
+tmp/
+
+# Logs
+*.log
+logs/
+*.log.*
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+

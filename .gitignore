@@ -156,3 +156,60 @@ firebase-debug.*.log
 # Local development
 .local/
 
+# Sensitive Configuration Files (with API keys/secrets)
+# NOTE: These files are already tracked. After pushing, move secrets to .env files
+backend/config.py
+nurture-ai-mobile/src/config/environment.ts
+**/config.local.*
+**/config.*.local.*
+
+# Test files with sensitive data
+backend/Tetsing/
+backend/test_*.py
+backend/*test*.py
+
+# Temporary server files
+backend/simple_server.py
+backend/working_server.py
+backend/app_simple.py
+
+# Copy/backup files
+backend/copy_*
+backend/*copy*
+
+# Large model files (already ignored *.pth, but being explicit)
+backend/*.pth
+backend/*.h5
+backend/*.pkl
+backend/*.joblib
+
+# Audio/Video test files
+backend/**/*.mp3
+backend/**/*.mp4
+backend/**/*.wav
+backend/**/*.avi
+backend/**/*.mov
+
+# Windows specific
+*.lnk
+Desktop.ini
+
+# IDE specific
+*.code-workspace
+.vscode/settings.json
+.vscode/launch.json
+
+# Build outputs
+*.exe
+*.dll
+*.dylib
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Backup files
+*.bak
+*.backup
+*~
